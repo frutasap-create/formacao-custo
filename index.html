@@ -7,11 +7,14 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script>
-(function(){ try{ if(localStorage.getItem('tema')==='light') document.documentElement.setAttribute('data-theme','light'); }catch(e){} })();
+(function(){ try{ var t=localStorage.getItem('tema'); if(t==='light') document.documentElement.setAttribute('data-theme','light'); if(t==='vidro') document.documentElement.setAttribute('data-vidro','1'); }catch(e){} })();
 </script>
 <script>
 (function(){ try{ if(localStorage.getItem('fundo-preto')==='1') document.documentElement.setAttribute('data-preto','1'); }catch(e){} })();
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root{
     --verde:#34d399; --btn:#059669; --btn-hover:#10b981; --creme:#0b1220; --texto:#e6ebf5; --muda:#8a97b0;
@@ -394,6 +397,112 @@
 
   .cm-salvos{ display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--borda); }
   .cm-envia{ margin-top:18px; padding:14px 16px; border:1px solid var(--cm-bd); border-radius:14px; background:var(--cm-bg); }
+
+  /* =====================================================================
+     TEMA 🪟 VIDRO — Minimalist Futuristic Glass (somente aparência).
+     Ativo só quando <html> tem o atributo data-vidro. Claro e Escuro não
+     mudam. Para remover: apague daqui até o fim do <style>.
+     ===================================================================== */
+  :root[data-vidro]:not([data-theme=light]){
+    --mf-cyan:#22d3ee; --mf-line:rgba(255,255,255,.07);
+    --creme:#060a13; --card:#0d1526; --card2:#0a1220; --borda:rgba(255,255,255,.12);
+    --texto:#f1f5f9; --forte:#ffffff; --muda:#8fa3bf; --verde:#34d399;
+    --acc:#3b82f6; --acc2:#22d3ee; --btn:#2563eb; --btn-hover:#3b82f6;
+    --chip:rgba(255,255,255,.06); --chip-t:#a5f3fc;
+    --g-fundo:
+      radial-gradient(700px circle at 12% -8%, rgba(59,130,246,.26), transparent 60%),
+      radial-gradient(640px circle at 96% 18%, rgba(34,211,238,.16), transparent 60%),
+      radial-gradient(760px circle at 70% 110%, rgba(37,99,235,.20), transparent 62%),
+      radial-gradient(480px circle at 0% 90%, rgba(6,182,212,.10), transparent 60%),
+      linear-gradient(170deg, #0d1526 0%, #080e1b 50%, #060a13 100%);
+    --g-bg:rgba(15,23,42,.55); --g-bg-forte:rgba(19,30,54,.68); --g-bg-inner:rgba(255,255,255,.035);
+    --g-border:rgba(255,255,255,.16);
+    --g-shadow:0 1px 0 rgba(255,255,255,.10) inset, 0 12px 40px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.25);
+    --g-input:rgba(2,6,15,.55); --g-header:rgba(6,10,19,.55); --g-nav:rgba(6,10,19,.42); --g-lista:#0d1526;
+    --g-blur:blur(18px) saturate(140%); --g-radius:16px;
+    --t-wrap:rgba(255,255,255,.02); --t-th:rgba(255,255,255,.04); --t-th-c:#8fa3bf; --t-hover:rgba(34,211,238,.05);
+    --t-in:rgba(2,6,15,.55); --t-in-b:rgba(255,255,255,.12); --t-sticky:rgba(13,21,38,.96); --t-line:rgba(255,255,255,.07);
+    --cm-bg:rgba(255,255,255,.04); --cm-bd:rgba(255,255,255,.12);
+    color-scheme:dark;
+  }
+  :root[data-vidro] .btn-preto{ display:none; }
+  :root[data-vidro]:not([data-theme=light]) body{ background:#060a13; font-family:'Inter','Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif; -webkit-font-smoothing:antialiased; }
+  :root[data-vidro]:not([data-theme=light]) button, :root[data-vidro]:not([data-theme=light]) input, :root[data-vidro]:not([data-theme=light]) select{ font-family:inherit; }
+  :root[data-vidro]:not([data-theme=light]) td, :root[data-vidro]:not([data-theme=light]) th, :root[data-vidro]:not([data-theme=light]) input,
+  :root[data-vidro]:not([data-theme=light]) .val, :root[data-vidro]:not([data-theme=light]) .valor, :root[data-vidro]:not([data-theme=light]) .breakdown-row{ font-variant-numeric:tabular-nums; }
+
+  /* topo */
+  :root[data-vidro]:not([data-theme=light]) header{ border-bottom:1px solid var(--mf-line); box-shadow:0 1px 0 rgba(255,255,255,.05) inset, 0 8px 30px rgba(0,0,0,.35); }
+  :root[data-vidro]:not([data-theme=light]) header h1{ font-weight:650; }
+  :root[data-vidro]:not([data-theme=light]) header h1 .logo-t{ background:linear-gradient(90deg,#ffffff 0%,#cfe3ff 55%,#67e8f9 100%); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; color:transparent; }
+  :root[data-vidro]:not([data-theme=light]) header .status{ background:rgba(34,211,238,.10); color:#a5f3fc; border:1px solid rgba(34,211,238,.30); }
+  :root[data-vidro]:not([data-theme=light]) .tema-btn{ background:rgba(255,255,255,.05); border:1px solid var(--g-border); color:#cbd5e1; }
+  :root[data-vidro]:not([data-theme=light]) .tema-btn:hover{ background:rgba(255,255,255,.10); color:#fff; }
+  :root[data-vidro]:not([data-theme=light]) nav{ border-bottom:1px solid var(--mf-line); }
+  :root[data-vidro]:not([data-theme=light]) nav button{ color:var(--muda); font-weight:600; border-bottom-width:2px; }
+  :root[data-vidro]:not([data-theme=light]) nav button:hover{ color:#fff; background:rgba(255,255,255,.04); }
+  :root[data-vidro]:not([data-theme=light]) nav button.active{ color:var(--mf-cyan); border-bottom-color:var(--mf-cyan); text-shadow:0 0 12px rgba(34,211,238,.40); background:linear-gradient(180deg,transparent 40%,rgba(34,211,238,.07)); }
+
+  /* painéis de vidro com realce especular no topo */
+  :root[data-vidro]:not([data-theme=light]) .card, :root[data-vidro]:not([data-theme=light]) .kpi{
+    background-color:var(--g-bg); background-image:linear-gradient(180deg, rgba(255,255,255,.06) 0%, rgba(255,255,255,0) 42%);
+    border:1px solid var(--g-border); box-shadow:var(--g-shadow);
+  }
+  :root[data-vidro]:not([data-theme=light]) .card .card, :root[data-vidro]:not([data-theme=light]) .card[style*="background:var(--card2)"]{ background:var(--g-bg-inner) !important; background-image:none !important; box-shadow:none; }
+  :root[data-vidro]:not([data-theme=light]) .kpi:hover{ background-color:var(--g-bg-forte); border-color:rgba(255,255,255,.24); box-shadow:0 12px 36px rgba(0,0,0,.5), 0 0 24px var(--kc,rgba(34,211,238,.20)); }
+  :root[data-vidro]:not([data-theme=light]) .kpi .top{ color:var(--muda); letter-spacing:.7px; }
+  :root[data-vidro]:not([data-theme=light]) .kpi .val{ font-weight:700; letter-spacing:-.5px; }
+  :root[data-vidro]:not([data-theme=light]) .card h2{ font-weight:650; }
+  :root[data-vidro]:not([data-theme=light]) .sim-head .ic-big{ background:rgba(34,211,238,.10); border:1px solid rgba(34,211,238,.40); color:#67e8f9; box-shadow:0 0 22px rgba(34,211,238,.18); }
+  :root[data-vidro]:not([data-theme=light]) .resultado-box{ border:1px solid var(--g-border); }
+  :root[data-vidro]:not([data-theme=light]) .resultado-box.ok{ background:rgba(52,211,153,.07); border-color:rgba(52,211,153,.38); }
+  :root[data-vidro]:not([data-theme=light]) .resultado-box.alerta{ background:rgba(248,113,113,.08); border-color:rgba(248,113,113,.50); }
+  :root[data-vidro]:not([data-theme=light]) .pill{ border:1px solid rgba(52,211,153,.30); }
+
+  /* tabelas */
+  :root[data-vidro]:not([data-theme=light]) th{ color:var(--muda); letter-spacing:.6px; font-weight:600; }
+  :root[data-vidro]:not([data-theme=light]) th, :root[data-vidro]:not([data-theme=light]) td{ border-bottom-color:var(--mf-line); }
+  :root[data-vidro]:not([data-theme=light]) tbody tr:hover{ background:rgba(34,211,238,.04); }
+  :root[data-vidro]:not([data-theme=light]) #vendaResultado > .tbl{ border:1px solid var(--g-border); }
+
+  /* campos */
+  :root[data-vidro]:not([data-theme=light]) input, :root[data-vidro]:not([data-theme=light]) select{ background:var(--g-input); border:1px solid rgba(255,255,255,.12); border-radius:8px; color:var(--texto); }
+  :root[data-vidro]:not([data-theme=light]) input:hover, :root[data-vidro]:not([data-theme=light]) select:hover{ border-color:rgba(255,255,255,.22); }
+  :root[data-vidro]:not([data-theme=light]) select:focus, :root[data-vidro]:not([data-theme=light]) input:focus{ border-color:var(--mf-cyan); background:rgba(2,6,15,.75); box-shadow:0 0 0 3px rgba(34,211,238,.18), 0 0 18px rgba(34,211,238,.12); }
+  :root[data-vidro]:not([data-theme=light]) input::placeholder{ color:#64748b; }
+  :root[data-vidro]:not([data-theme=light]) input[type="date"]::-webkit-calendar-picker-indicator{ filter:invert(.8) sepia(1) hue-rotate(160deg) saturate(3); opacity:.8; cursor:pointer; }
+  :root[data-vidro]:not([data-theme=light]) .checklist label{ background:rgba(255,255,255,.04); border:1px solid var(--mf-line); }
+  :root[data-vidro]:not([data-theme=light]) .cb-box{ border-radius:12px; }
+  :root[data-vidro]:not([data-theme=light]) .cb-lista{ background:var(--g-lista); box-shadow:0 16px 44px rgba(0,0,0,.55); }
+  :root[data-vidro]:not([data-theme=light]) .cb-it:hover, :root[data-vidro]:not([data-theme=light]) .cb-it.foco{ background:rgba(34,211,238,.08); }
+  :root[data-vidro]:not([data-theme=light]) .cp, :root[data-vidro]:not([data-theme=light]) .cm-k, :root[data-vidro]:not([data-theme=light]) .cm-envia{ background:var(--cm-bg); border-color:var(--cm-bd); }
+  :root[data-vidro]:not([data-theme=light]) .uv-c{ background:rgba(255,255,255,.04); }
+
+  /* botões */
+  :root[data-vidro]:not([data-theme=light]) button.btn{
+    background:linear-gradient(135deg, rgba(59,130,246,.90), rgba(34,211,238,.80)); color:#fff; border:1px solid rgba(255,255,255,.22);
+    border-radius:12px; font-weight:650; box-shadow:0 1px 0 rgba(255,255,255,.25) inset, 0 8px 28px rgba(34,211,238,.20);
+  }
+  :root[data-vidro]:not([data-theme=light]) button.btn:hover{ filter:brightness(1.08); box-shadow:0 1px 0 rgba(255,255,255,.3) inset, 0 0 30px rgba(34,211,238,.35); }
+  :root[data-vidro]:not([data-theme=light]) button.btn.secundario{ background:rgba(34,211,238,.10); color:#cffafe; border:1px solid rgba(34,211,238,.50); box-shadow:none; }
+  :root[data-vidro]:not([data-theme=light]) button.btn.secundario:hover{ background:rgba(34,211,238,.20); box-shadow:0 0 16px rgba(34,211,238,.22); }
+  :root[data-vidro]:not([data-theme=light]) button.btn.perigo{ background:rgba(220,38,38,.18); color:#fecaca; border:1px solid rgba(248,113,113,.55); box-shadow:none; }
+  :root[data-vidro]:not([data-theme=light]) button.btn.perigo:hover{ background:rgba(220,38,38,.30); }
+
+  :root[data-vidro]:not([data-theme=light]) select option, :root[data-vidro]:not([data-theme=light]) select optgroup{ background:#0d1526; color:#f1f5f9; }
+  :root[data-vidro]:not([data-theme=light]) ::selection{ background:rgba(34,211,238,.30); color:#fff; }
+  :root[data-vidro]:not([data-theme=light]) *{ scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent; }
+  :root[data-vidro]:not([data-theme=light]) ::-webkit-scrollbar{ width:8px; height:8px; }
+  :root[data-vidro]:not([data-theme=light]) ::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.16); border-radius:8px; }
+  :root[data-vidro]:not([data-theme=light]) ::-webkit-scrollbar-track{ background:transparent; }
+
+  @media (max-width:768px){ :root[data-vidro]:not([data-theme=light]){ --g-blur:blur(12px) saturate(135%); } }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))){
+    :root[data-vidro]:not([data-theme=light]){ --g-bg:#0f182b; --g-bg-forte:#131e36; --g-header:#0a1220; --g-nav:#0a1220; --g-blur:none; }
+  }
+  @media (prefers-reduced-transparency: reduce){
+    :root[data-vidro]:not([data-theme=light]){ --g-bg:#0f182b; --g-bg-forte:#131e36; --g-header:#0a1220; --g-nav:#0a1220; --g-blur:none; }
+  }
 </style>
 </head>
 <body>
@@ -2011,15 +2120,22 @@ async function excluirSalva(id){
 }
 
 // ================= TEMA CLARO / ESCURO =================
-function atualizarBotaoTema(){
-  const claro = document.documentElement.getAttribute('data-theme') === 'light';
-  document.getElementById('temaBtn').textContent = claro ? '🌙 Escuro' : '☀️ Claro';
+function temaAtual(){
+  const r = document.documentElement;
+  if(r.getAttribute('data-theme') === 'light') return 'light';
+  return r.hasAttribute('data-vidro') ? 'vidro' : 'dark';
 }
+function atualizarBotaoTema(){
+  const t = temaAtual();
+  document.getElementById('temaBtn').textContent = t === 'light' ? '🌙 Escuro' : (t === 'dark' ? '🪟 Vidro' : '☀️ Claro');
+}
+// Ciclo: Claro → Escuro → Vidro → Claro
 function alternarTema(){
-  const claro = document.documentElement.getAttribute('data-theme') === 'light';
-  if(claro) document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme','light');
-  try{ localStorage.setItem('tema', claro ? 'dark' : 'light'); }catch(e){}
+  const r = document.documentElement;
+  const prox = { light:'dark', dark:'vidro', vidro:'light' }[temaAtual()];
+  if(prox === 'light'){ r.setAttribute('data-theme','light'); r.removeAttribute('data-vidro'); }
+  else { r.removeAttribute('data-theme'); if(prox === 'vidro') r.setAttribute('data-vidro','1'); else r.removeAttribute('data-vidro'); }
+  try{ localStorage.setItem('tema', prox); }catch(e){}
   atualizarBotaoTema();
 }
 atualizarBotaoTema();
