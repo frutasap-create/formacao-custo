@@ -378,6 +378,22 @@
   .cb-it:hover, .cb-it.foco{ background:var(--chip,rgba(59,130,246,.12)); }
   .cb-it.sel{ font-weight:700; color:var(--chip-t,var(--verde)); }
   .cb-vazio{ padding:14px 16px; color:var(--muda); font-size:.9rem; }
+
+  /* aba Custo Médio */
+  .cm-topo{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .cm-topo > div:first-child{ flex:1 1 280px; max-width:420px; }
+  .cm-tab td, .cm-tab th{ padding:7px 8px; }
+  .cm-tab input[type=text]{ min-width:160px; }
+  .cm-res{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+  .cm-k{ background:var(--cm-bg); border:1px solid var(--cm-bd); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:4px; }
+  .cm-k.destaque{ border-color:var(--verde); }
+  .cm-kt{ font-size:.72rem; color:var(--muda); text-transform:uppercase; letter-spacing:.4px; }
+  .cm-kv{ font-size:1.5rem; font-weight:700; color:var(--forte,var(--texto)); font-variant-numeric:tabular-nums; }
+  .cm-k.destaque .cm-kv{ color:var(--verde); }
+  .cm-ks{ font-size:.75rem; color:var(--muda); }
+
+  .cm-salvos{ display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--borda); }
+  .cm-envia{ margin-top:18px; padding:14px 16px; border:1px solid var(--cm-bd); border-radius:14px; background:var(--cm-bg); }
 </style>
 </head>
 <body>
@@ -401,6 +417,8 @@
 
 <nav>
   <button class="tab-btn active" data-tab="clientes">Clientes</button>
+  <button class="tab-btn" data-tab="fornec">Fornecedores</button>
+  <button class="tab-btn" data-tab="cmedio">Custo Médio</button>
   <button class="tab-btn" data-tab="formacao">Formação de Custo</button>
   <button class="tab-btn" data-tab="custos">Custos</button>
   <button class="tab-btn" data-tab="venda">Simulação de Pedido</button>
@@ -455,6 +473,73 @@
     <div class="card">
       <h2>Custo unitário por produto</h2>
       <div id="listaCustos"><div class="empty">Carregando...</div></div>
+    </div>
+  </section>
+
+  <!-- TAB FORNECEDORES -->
+  <section id="tab-fornec" style="display:none">
+    <div class="card">
+      <h2 id="fnTitulo">Novo fornecedor</h2>
+      <div style="font-size:.8rem; color:var(--muda); margin-bottom:12px;">Os fornecedores ativos aparecem como sugestão no campo <strong>Origem / fornecedor</strong> da aba Custo Médio. Só o nome é obrigatório.</div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px;">
+        <div><label>Nome do fornecedor *</label><input type="text" id="fnNome" placeholder="Ex.: Sítio Boa Vista"></div>
+        <div><label>Cidade / UF</label><input type="text" id="fnCidade" placeholder="Ex.: Bom Repouso / MG"></div>
+        <div><label>Contato</label><input type="text" id="fnContato" placeholder="Nome da pessoa"></div>
+        <div><label>Telefone</label><input type="text" id="fnTelefone" inputmode="tel" placeholder="(35) 90000-0000"></div>
+      </div>
+      <div style="margin-top:12px;"><label>Observação</label><input type="text" id="fnObs" placeholder="Ex.: entrega às terças, paga em 30 dias"></div>
+      <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; align-items:center;">
+        <button class="btn" onclick="fnSalvar()">Salvar fornecedor</button>
+        <button class="btn secundario" id="fnCancelar" style="display:none" onclick="fnLimparForm()">Cancelar edição</button>
+        <span id="fnMsg" style="font-size:.8rem;"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Fornecedores cadastrados</h2>
+      <div id="fnLista"><div class="empty">Carregando...</div></div>
+    </div>
+  </section>
+
+  <!-- TAB CUSTO MÉDIO -->
+  <section id="tab-cmedio" style="display:none">
+    <div class="card">
+      <h2>Custo médio de matéria-prima</h2>
+      <div style="font-size:.8rem; color:var(--muda); margin-bottom:12px;">Lance cada compra com o volume e o preço. O custo médio é ponderado pelo volume: soma de (volume × preço) ÷ volume total. O que você digita fica como rascunho neste aparelho; use <strong>Salvar cálculo</strong> para guardar no banco e abrir em qualquer aparelho.</div>
+      <div class="cm-salvos">
+        <div style="flex:1 1 260px; max-width:420px;"><label>Cálculos salvos</label><select id="cmSelSalvo" onchange="cmCarregarSalvo(this.value)"><option value="">— cálculo novo —</option></select></div>
+        <button class="btn" onclick="cmSalvarDb()">Salvar cálculo</button>
+        <button class="btn secundario" onclick="cmNovo()">Novo</button>
+        <button class="btn perigo" onclick="cmExcluirDb()">Excluir</button>
+        <span id="cmMsg" style="font-size:.8rem;"></span>
+      </div>
+      <div class="cm-topo">
+        <div><label>Matéria-prima / produto</label><input type="text" id="cmNome" placeholder="Ex.: Morango" oninput="cmAtualizar()"></div>
+        <div><label>Unidade do volume</label><select id="cmUnidade" onchange="cmAtualizar(); cmPreviaEnvio()" style="max-width:160px"><option value="caixa">Caixa</option><option value="unidade">Unidade</option></select></div>
+      </div>
+      <datalist id="dlFornecedores"></datalist>
+      <div class="tbl"><table class="cm-tab">
+        <thead><tr><th style="width:36px">#</th><th>Origem / fornecedor</th><th>Volume (<span class="cmUn">caixa</span>)</th><th>Preço por <span class="cmUn">caixa</span> (R$)</th><th>Valor (R$)</th><th>% do volume</th><th style="width:44px"></th></tr></thead>
+        <tbody id="cmLinhas"></tbody>
+      </table></div>
+      <div style="display:flex; gap:8px; margin:12px 0 16px; flex-wrap:wrap;">
+        <button class="btn secundario" onclick="cmAdicionar()">+ Adicionar linha</button>
+        <button class="btn secundario" onclick="cmLimpar()">Limpar tudo</button>
+      </div>
+      <div class="cm-res">
+        <div class="cm-k"><span class="cm-kt">Volume total</span><span class="cm-kv" id="cmVol">—</span></div>
+        <div class="cm-k"><span class="cm-kt">Valor total</span><span class="cm-kv" id="cmValor">—</span></div>
+        <div class="cm-k destaque"><span class="cm-kt">Custo médio</span><span class="cm-kv" id="cmMedio">—</span><span class="cm-ks" id="cmMedioSub"></span></div>
+      </div>
+      <div class="cm-envia">
+        <h3 style="margin:0 0 4px; font-size:.95rem;">Usar na Formação de Custo</h3>
+        <div style="font-size:.78rem; color:var(--muda); margin-bottom:10px;">Grava o custo médio no campo <strong>Matéria-prima (R$)</strong> do produto escolhido, que na Formação de Custo ainda recebe a quebra %. Se a unidade do custo médio é a mesma do produto, deixe <strong>1</strong>. Se não for (ex.: o médio é por unidade e o produto é uma caixa com 12 unidades), informe quantas dessas entram em cada unidade do produto (12).</div>
+        <div class="cm-topo" style="margin-bottom:8px;">
+          <div style="flex:1 1 240px; max-width:360px;"><label>Produto</label><select id="cmProd" onchange="cmPreviaEnvio()"></select></div>
+          <div><label>Quantas <span class="cmUn">caixa</span>(s) entram em 1 unidade do produto</label><input type="number" step="any" min="0" id="cmFator" value="1" oninput="cmPreviaEnvio()" style="max-width:160px"></div>
+        </div>
+        <div id="cmPrevia" style="font-size:.85rem; margin-bottom:10px;"></div>
+        <button class="btn" onclick="cmEnviar()">Gravar na Formação de Custo</button>
+      </div>
     </div>
   </section>
 
@@ -522,6 +607,7 @@ function init(){
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   document.getElementById('status').textContent = 'conectado';
   carregarTudo();
+  carregarFornecedores();
 }
 
 async function carregarTudo(){
@@ -1938,6 +2024,208 @@ function alternarTema(){
 }
 atualizarBotaoTema();
 
+// ================= FORNECEDORES =================
+let fornecedores = [], fnEditId = null;
+function fnMsg(t, ok){ const m = document.getElementById('fnMsg'); m.textContent = t; m.style.color = ok ? 'var(--verde)' : 'var(--alerta)'; clearTimeout(fnMsg._t); fnMsg._t = setTimeout(() => m.textContent = '', 4000); }
+const fnEsc = t => String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+async function carregarFornecedores(){
+  const {data, error} = await supabaseClient.from('fornecedores').select('*').order('nome');
+  if(error){
+    fornecedores = [];
+    document.getElementById('fnLista').innerHTML = '<div class="empty">Erro ao carregar: ' + fnEsc(error.message) + '<br>Rode o SQL fornecedores.sql no Supabase.</div>';
+  } else { fornecedores = data || []; fnRender(); }
+  fnAtualizarSugestoes();
+}
+function fnAtualizarSugestoes(){
+  const dl = document.getElementById('dlFornecedores'); if(!dl) return;
+  dl.innerHTML = fornecedores.filter(f => f.ativo !== false).map(f => `<option value="${fnEsc(f.nome)}"></option>`).join('');
+}
+function fnRender(){
+  const el = document.getElementById('fnLista');
+  if(!fornecedores.length){ el.innerHTML = '<div class="empty">Nenhum fornecedor cadastrado. Preencha o formulário acima.</div>'; return; }
+  el.innerHTML = '<div class="tbl"><table><thead><tr><th>Fornecedor</th><th>Cidade / UF</th><th>Contato</th><th>Telefone</th><th>Observação</th><th></th></tr></thead><tbody>' + fornecedores.map(f => {
+    const off = f.ativo === false;
+    return `<tr style="${off ? 'opacity:.55' : ''}">
+      <td style="font-weight:600">${fnEsc(f.nome)}${off ? ' <span style="font-size:.7rem; color:var(--muda); font-weight:400;">(inativo)</span>' : ''}</td>
+      <td>${fnEsc(f.cidade_uf) || '—'}</td><td>${fnEsc(f.contato) || '—'}</td><td>${fnEsc(f.telefone) || '—'}</td><td>${fnEsc(f.observacao) || '—'}</td>
+      <td style="white-space:nowrap; text-align:right;">
+        <button class="btn secundario" style="padding:5px 10px" onclick="fnEditar('${f.id}')">Editar</button>
+        <button class="btn secundario" style="padding:5px 10px" onclick="fnAtivo('${f.id}', ${off})">${off ? 'Reativar' : 'Desativar'}</button>
+        <button class="btn perigo" style="padding:5px 10px" onclick="fnExcluir('${f.id}')">Excluir</button>
+      </td></tr>`;
+  }).join('') + '</tbody></table></div>';
+}
+function fnLimparForm(){
+  fnEditId = null;
+  ['fnNome','fnCidade','fnContato','fnTelefone','fnObs'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('fnTitulo').textContent = 'Novo fornecedor';
+  document.getElementById('fnCancelar').style.display = 'none';
+}
+function fnEditar(id){
+  const f = fornecedores.find(x => x.id === id); if(!f) return;
+  fnEditId = id;
+  document.getElementById('fnNome').value = f.nome || ''; document.getElementById('fnCidade').value = f.cidade_uf || '';
+  document.getElementById('fnContato').value = f.contato || ''; document.getElementById('fnTelefone').value = f.telefone || '';
+  document.getElementById('fnObs').value = f.observacao || '';
+  document.getElementById('fnTitulo').textContent = 'Editar fornecedor';
+  document.getElementById('fnCancelar').style.display = '';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+async function fnSalvar(){
+  const nome = document.getElementById('fnNome').value.trim();
+  if(!nome){ alert('Informe o nome do fornecedor.'); return; }
+  const igual = fornecedores.find(f => f.id !== fnEditId && f.nome.trim().toLowerCase() === nome.toLowerCase());
+  if(igual){ alert('Já existe um fornecedor chamado "' + igual.nome + '".'); return; }
+  const reg = { nome,
+    cidade_uf: document.getElementById('fnCidade').value.trim() || null, contato: document.getElementById('fnContato').value.trim() || null,
+    telefone: document.getElementById('fnTelefone').value.trim() || null, observacao: document.getElementById('fnObs').value.trim() || null };
+  const {error} = fnEditId ? await supabaseClient.from('fornecedores').update(reg).eq('id', fnEditId)
+                           : await supabaseClient.from('fornecedores').insert(reg);
+  if(error){ fnMsg('Erro: ' + error.message + ' (rode o SQL fornecedores.sql no Supabase)', false); return; }
+  fnLimparForm(); await carregarFornecedores(); fnMsg('✓ Fornecedor salvo', true);
+}
+async function fnAtivo(id, ativar){
+  const {error} = await supabaseClient.from('fornecedores').update({ativo: ativar}).eq('id', id);
+  if(error){ fnMsg('Erro: ' + error.message, false); return; }
+  await carregarFornecedores();
+}
+async function fnExcluir(id){
+  const f = fornecedores.find(x => x.id === id); if(!f) return;
+  if(!confirm('Excluir o fornecedor "' + f.nome + '"?\nOs cálculos de custo médio já salvos continuam com o nome dele escrito. Se preferir só esconder das sugestões, use Desativar.')) return;
+  const {error} = await supabaseClient.from('fornecedores').delete().eq('id', id);
+  if(error){ fnMsg('Erro: ' + error.message, false); return; }
+  if(fnEditId === id) fnLimparForm();
+  await carregarFornecedores(); fnMsg('✓ Fornecedor excluído', true);
+}
+
+// ================= CUSTO MÉDIO =================
+const CM_KEY = 'ap_custo_medio_v1';
+let cm = { nome:'', unidade:'caixa', linhas:[{ref:'',vol:'',preco:''},{ref:'',vol:'',preco:''}] };
+try{ const salvo = JSON.parse(localStorage.getItem(CM_KEY)||'null'); if(salvo && Array.isArray(salvo.linhas) && salvo.linhas.length) cm = salvo; }catch(e){}
+function cmNum(v){ const n = parseFloat(String(v).replace(',','.')); return isFinite(n) ? n : 0; }
+function cmSalvar(){ try{ localStorage.setItem(CM_KEY, JSON.stringify(cm)); }catch(e){} }
+function cmRenderLinhas(){
+  document.getElementById('cmNome').value = cm.nome || '';
+  const selU = document.getElementById('cmUnidade'), uAtual = cm.unidade || 'caixa';
+  if(![...selU.options].some(o => o.value === uAtual)) selU.add(new Option(uAtual, uAtual));
+  selU.value = uAtual; cm.unidade = uAtual;
+  document.getElementById('cmLinhas').innerHTML = cm.linhas.map((l, i) => `<tr>
+    <td style="color:var(--muda)">${i+1}</td>
+    <td><input type="text" list="dlFornecedores" value="${String(l.ref||'').replace(/"/g,'&quot;')}" placeholder="Escolha o fornecedor ou digite" autocomplete="off" oninput="cmEditar(${i},'ref',this.value)"></td>
+    <td><input type="number" step="any" min="0" inputmode="decimal" value="${l.vol}" style="width:110px" oninput="cmEditar(${i},'vol',this.value)"></td>
+    <td><input type="number" step="any" min="0" inputmode="decimal" value="${l.preco}" style="width:110px" oninput="cmEditar(${i},'preco',this.value)"></td>
+    <td id="cmv${i}" style="font-variant-numeric:tabular-nums">—</td>
+    <td id="cmp${i}" style="color:var(--muda)">—</td>
+    <td><button class="btn perigo" style="padding:5px 9px" title="Remover linha" onclick="cmRemover(${i})">×</button></td>
+  </tr>`).join('');
+  cmAtualizar();
+}
+function cmEditar(i, campo, valor){ cm.linhas[i][campo] = valor; cmAtualizar(); }
+function cmAtualizar(){
+  cm.nome = document.getElementById('cmNome').value; cm.unidade = document.getElementById('cmUnidade').value || 'caixa';
+  const vols = cm.linhas.map(l => cmNum(l.vol)), precos = cm.linhas.map(l => cmNum(l.preco));
+  const volTotal = vols.reduce((a, v) => a + v, 0);
+  const valorTotal = vols.reduce((a, v, i) => a + v * precos[i], 0);
+  const un = ' ' + cm.unidade + (volTotal === 1 ? '' : (cm.unidade === 'caixa' ? '' : ''));
+  document.querySelectorAll('.cmUn').forEach(e => e.textContent = cm.unidade);
+  cm.linhas.forEach((l, i) => {
+    const v = vols[i] * precos[i];
+    const a = document.getElementById('cmv'+i), b = document.getElementById('cmp'+i);
+    if(a) a.textContent = vols[i] > 0 && precos[i] > 0 ? fmt(v) : '—';
+    if(b) b.textContent = volTotal > 0 && vols[i] > 0 ? (vols[i] / volTotal * 100).toFixed(1).replace('.',',') + '%' : '—';
+  });
+  document.getElementById('cmVol').textContent = volTotal > 0 ? volTotal.toLocaleString('pt-BR',{maximumFractionDigits:3}) + un : '—';
+  document.getElementById('cmValor').textContent = volTotal > 0 ? fmt(valorTotal) : '—';
+  document.getElementById('cmMedio').textContent = volTotal > 0 ? fmt(valorTotal / volTotal) : '—';
+  document.getElementById('cmMedioSub').textContent = volTotal > 0 ? 'por ' + cm.unidade + (cm.nome ? ' · ' + cm.nome : '') : 'Informe volume e preço';
+  cmSalvar();
+  if(typeof cmPreviaEnvio === 'function' && document.getElementById('cmProd')) cmPreviaEnvio();
+}
+function cmCalc(){
+  const vols = cm.linhas.map(l => cmNum(l.vol)), precos = cm.linhas.map(l => cmNum(l.preco));
+  const volTotal = vols.reduce((a, v) => a + v, 0);
+  const valorTotal = vols.reduce((a, v, i) => a + v * precos[i], 0);
+  return {volTotal, valorTotal, medio: volTotal > 0 ? valorTotal / volTotal : 0};
+}
+let cmId = null, cmSalvos = [];
+function cmMsg(t, ok){ const m = document.getElementById('cmMsg'); m.textContent = t; m.style.color = ok ? 'var(--verde)' : 'var(--alerta)'; clearTimeout(cmMsg._t); cmMsg._t = setTimeout(() => m.textContent = '', 4000); }
+function cmSemTabela(e){ return 'Erro: ' + e.message + ' (rode o SQL custo_medio.sql no Supabase)'; }
+function cmRenderSelect(){
+  const sel = document.getElementById('cmSelSalvo');
+  sel.innerHTML = '<option value="">— cálculo novo —</option>' + cmSalvos.map(c => `<option value="${c.id}">${c.nome} · ${fmt(c.custo_medio)}${c.unidade ? '/' + c.unidade : ''}</option>`).join('');
+  sel.value = cmId && cmSalvos.some(c => c.id === cmId) ? cmId : '';
+}
+async function cmCarregarSalvos(){
+  const {data, error} = await supabaseClient.from('custo_medio_calculos').select('*').order('nome');
+  if(error){ cmSalvos = []; cmRenderSelect(); return false; }
+  cmSalvos = data || []; cmRenderSelect(); return true;
+}
+function cmCarregarSalvo(id){
+  if(!id){ cmId = null; return; }
+  const c = cmSalvos.find(x => x.id === id); if(!c) return;
+  cmId = c.id;
+  cm = { nome: c.nome, unidade: c.unidade || 'caixa', linhas: (Array.isArray(c.linhas) && c.linhas.length) ? c.linhas : [{ref:'',vol:'',preco:''}] };
+  cmRenderLinhas();
+}
+function cmNovo(){ cmId = null; cm = {nome:'', unidade:'caixa', linhas:[{ref:'',vol:'',preco:''},{ref:'',vol:'',preco:''}]}; cmRenderSelect(); cmRenderLinhas(); }
+async function cmSalvarDb(){
+  cmAtualizar();
+  const nome = cm.nome.trim();
+  if(!nome){ alert('Informe a matéria-prima / produto para salvar o cálculo.'); return; }
+  const r = cmCalc();
+  if(r.volTotal <= 0){ alert('Informe volume e preço antes de salvar.'); return; }
+  let id = cmId;
+  if(!id){
+    const igual = cmSalvos.find(c => c.nome.trim().toLowerCase() === nome.toLowerCase());
+    if(igual){ if(!confirm('Já existe um cálculo salvo chamado "' + igual.nome + '". Substituir por este?')) return; id = igual.id; }
+  }
+  const linhas = cm.linhas.filter(l => cmNum(l.vol) > 0 || cmNum(l.preco) > 0 || String(l.ref||'').trim());
+  const reg = { nome, unidade: cm.unidade || null, linhas, volume_total: r.volTotal, valor_total: r.valorTotal, custo_medio: r.medio, atualizado_em: new Date().toISOString() };
+  const q = id ? supabaseClient.from('custo_medio_calculos').update(reg).eq('id', id).select().single()
+               : supabaseClient.from('custo_medio_calculos').insert(reg).select().single();
+  const {data, error} = await q;
+  if(error){ cmMsg(cmSemTabela(error), false); return; }
+  cmId = data.id; await cmCarregarSalvos(); cmMsg('✓ Cálculo salvo', true);
+}
+async function cmExcluirDb(){
+  if(!cmId){ alert('Selecione um cálculo salvo para excluir.'); return; }
+  const c = cmSalvos.find(x => x.id === cmId);
+  if(!confirm('Excluir o cálculo "' + (c ? c.nome : '') + '"? Isso não altera nenhum produto.')) return;
+  const {error} = await supabaseClient.from('custo_medio_calculos').delete().eq('id', cmId);
+  if(error){ cmMsg(cmSemTabela(error), false); return; }
+  cmNovo(); await cmCarregarSalvos(); cmMsg('✓ Cálculo excluído', true);
+}
+function cmRenderProdutos(){
+  const sel = document.getElementById('cmProd'), atual = sel.value;
+  sel.innerHTML = '<option value="">— escolha o produto —</option>' + [...produtos].sort((a,b) => String(a.nome).localeCompare(String(b.nome),'pt-BR')).map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+  if(atual) sel.value = atual;
+  cmPreviaEnvio();
+}
+function cmPreviaEnvio(){
+  const el = document.getElementById('cmPrevia'), id = document.getElementById('cmProd').value;
+  const fator = cmNum(document.getElementById('cmFator').value), r = cmCalc();
+  if(!id){ el.innerHTML = '<span style="color:var(--muda)">Escolha o produto para ver o que será gravado.</span>'; return; }
+  if(r.volTotal <= 0){ el.innerHTML = '<span style="color:var(--muda)">Informe volume e preço para calcular o custo médio.</span>'; return; }
+  if(fator <= 0){ el.innerHTML = '<span style="color:var(--alerta)">Informe a quantidade de matéria-prima por unidade (maior que zero).</span>'; return; }
+  const p = produtos.find(x => x.id === id) || {}, novo = r.medio * fator, atual = Number(p.custo_materia_prima || 0);
+  el.innerHTML = `Vai gravar <strong>${fmt(novo)}</strong> em Matéria-prima de <strong>${p.nome}</strong> (${fmt(r.medio)} por ${cm.unidade} × ${fator.toLocaleString('pt-BR',{maximumFractionDigits:4})}). Valor atual: ${atual > 0 ? fmt(atual) : 'vazio'}.`;
+}
+async function cmEnviar(){
+  const id = document.getElementById('cmProd').value, fator = cmNum(document.getElementById('cmFator').value), r = cmCalc();
+  if(!id){ alert('Escolha o produto.'); return; }
+  if(r.volTotal <= 0){ alert('Informe volume e preço antes.'); return; }
+  if(fator <= 0){ alert('Informe a quantidade de matéria-prima por unidade do produto.'); return; }
+  const p = produtos.find(x => x.id === id) || {}, novo = Math.round(r.medio * fator * 10000) / 10000, atual = Number(p.custo_materia_prima || 0);
+  if(!confirm('Gravar ' + fmt(novo) + ' em Matéria-prima de "' + p.nome + '"?' + (atual > 0 ? '\nValor atual: ' + fmt(atual) + '.' : '') + '\n\nIsso só altera a composição na Formação de Custo. O Custo unitário do produto (aba Custos) só muda quando você usar "Salvar e enviar para Custos" lá.')) return;
+  const {error} = await supabaseClient.from('produtos').update({custo_materia_prima: novo}).eq('id', id);
+  if(error){ cmMsg('Erro: ' + error.message, false); return; }
+  await carregarTudo(); cmRenderProdutos(); cmMsg('✓ Gravado na Formação de Custo de ' + p.nome, true);
+}
+function cmAdicionar(){ cm.linhas.push({ref:'',vol:'',preco:''}); cmRenderLinhas(); }
+function cmRemover(i){ cm.linhas.splice(i,1); if(!cm.linhas.length) cm.linhas.push({ref:'',vol:'',preco:''}); cmRenderLinhas(); }
+function cmLimpar(){ if(!confirm('Limpar todas as linhas do custo médio?')) return; cm = {nome:'', unidade:'caixa', linhas:[{ref:'',vol:'',preco:''},{ref:'',vol:'',preco:''}]}; cmRenderLinhas(); }
+cmRenderLinhas();
+
 // ================= TABS =================
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -1945,6 +2233,8 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.classList.add('active');
     document.querySelectorAll('main > section').forEach(s => s.style.display = 'none');
     document.getElementById('tab-' + btn.dataset.tab).style.display = 'block';
+    if(btn.dataset.tab === 'fornec') carregarFornecedores();
+    if(btn.dataset.tab === 'cmedio'){ cmRenderProdutos(); cmCarregarSalvos(); }
     if(btn.dataset.tab === 'venda') renderVendaResultado();
     if(btn.dataset.tab === 'salvas') abrirSalvas();
   });
