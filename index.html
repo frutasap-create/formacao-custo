@@ -491,7 +491,9 @@
 
   :root[data-vidro]:not([data-theme=light]) select option, :root[data-vidro]:not([data-theme=light]) select optgroup{ background:#0d1526; color:#f1f5f9; }
   :root[data-vidro]:not([data-theme=light]) ::selection{ background:rgba(34,211,238,.30); color:#fff; }
-  :root[data-vidro]:not([data-theme=light]) *{ scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent; }
+  :root[data-vidro]:not([data-theme=light]){ scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent; }
+  :root[data-vidro]:not([data-theme=light]) .tbl, :root[data-vidro]:not([data-theme=light]) .cb-lista{ scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent; }
+  .sem-transicao, .sem-transicao *, .sem-transicao *::before, .sem-transicao *::after{ transition:none !important; animation:none !important; }
   :root[data-vidro]:not([data-theme=light]) ::-webkit-scrollbar{ width:8px; height:8px; }
   :root[data-vidro]:not([data-theme=light]) ::-webkit-scrollbar-thumb{ background:rgba(255,255,255,.16); border-radius:8px; }
   :root[data-vidro]:not([data-theme=light]) ::-webkit-scrollbar-track{ background:transparent; }
@@ -2156,6 +2158,8 @@ function atualizarBotaoTema(){
 function alternarTema(){
   const r = document.documentElement;
   const prox = { light:'dark', dark:'vidro', vidro:'light' }[temaAtual()];
+  r.classList.add('sem-transicao');
+  requestAnimationFrame(() => requestAnimationFrame(() => r.classList.remove('sem-transicao')));
   if(prox === 'light'){ r.setAttribute('data-theme','light'); r.removeAttribute('data-vidro'); }
   else { r.removeAttribute('data-theme'); if(prox === 'vidro') r.setAttribute('data-vidro','1'); else r.removeAttribute('data-vidro'); }
   try{ localStorage.setItem('tema', prox); }catch(e){}
