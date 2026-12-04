@@ -1000,6 +1000,18 @@ function renderFormacao(){
         </div>
         <div id="fm_paldet_${p.id}" style="font-size:.75rem; color:var(--muda); margin-top:6px;"></div>
       </div>
+      <div style="margin-top:10px; padding:10px 12px; border:1px dashed var(--borda); border-radius:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:.8rem; font-weight:700;">Mão de obra (embalagem)</span>
+          <span style="font-size:.8rem; color:var(--muda);">Por ${p.unidade}: <strong id="fm_motot_${p.id}" style="color:var(--texto);"></strong></span>
+        </div>
+        <div class="grid">
+          <div><label>Horas para embalar</label><input type="number" step="0.01" min="0" value="${p.mo_horas||0}" id="fm_mh_${p.id}" oninput="calcFormacao('${p.id}')"></div>
+          <div><label>Unidades embaladas nessas horas</label><input type="number" step="1" min="0" value="${p.mo_unidades||0}" id="fm_mu_${p.id}" oninput="calcFormacao('${p.id}')"></div>
+          <div><label>Custo da hora (R$)</label><input type="number" step="0.01" min="0" value="${p.mo_custo_hora||0}" id="fm_mc_${p.id}" oninput="calcFormacao('${p.id}')"></div>
+        </div>
+        <div id="fm_modet_${p.id}" style="font-size:.75rem; color:var(--muda); margin-top:6px;"></div>
+      </div>
       <div class="grid" style="margin-top:10px;">
         ${CAMPOS_FORMACAO.filter(c => c.k !== 'mp').map(c => campoFormacao(c, p)).join('')}
         <div><label>Custo operacional (%)</label><input type="number" step="0.1" min="0" value="${p.custo_operacional_pct||0}" id="fm_op_${p.id}" oninput="calcFormacao('${p.id}')"></div>
@@ -1027,6 +1039,19 @@ function calcFormacao(id){
   document.getElementById('fm_paldet_'+id).innerHTML = v('pu') > 0
     ? `(palete ${fmt(v('pp'))} + stretch ${fmt(v('ps'))}) ÷ ${v('pu')} = <strong style="color:var(--texto)">${fmt4(pal)}</strong> por unidade (${(pal*100).toLocaleString('pt-BR',{maximumFractionDigits:2})} centavos)`
     : ((v('pp') > 0 || v('ps') > 0) ? '<span style="color:var(--alerta)">Informe as unidades por palete para calcular.</span>' : 'Sem paletização neste produto.');
+  // Mão de obra: (horas × custo da hora) ÷ unidades embaladas. Preenche o campo "Mão de obra (R$)" automaticamente.
+  const moH = v('mh'), moU = v('mu'), moC = v('mc');
+  const moAuto = moH > 0 && moU > 0 && moC > 0;
+  const moEl = document.getElementById('fm_mo_'+id);
+  if(moAuto){
+    moEl.value = String(Math.round(moH * moC / moU * 1e6) / 1e6);
+    moEl.readOnly = true; moEl.style.opacity = '.7';
+    moEl.title = 'Calculado pelo card Mão de obra (horas × custo da hora ÷ unidades)';
+  } else { moEl.readOnly = false; moEl.style.opacity = ''; moEl.title = ''; }
+  document.getElementById('fm_motot_'+id).textContent = fmt4(v('mo'));
+  document.getElementById('fm_modet_'+id).innerHTML = moAuto
+    ? `(${moH.toLocaleString('pt-BR')} h × ${fmt(moC)}) ÷ ${moU.toLocaleString('pt-BR')} un = <strong style="color:var(--texto)">${fmt4(v('mo'))}</strong> por unidade · ${(moU/moH).toLocaleString('pt-BR',{maximumFractionDigits:1})} un/hora`
+    : ((moH > 0 || moC > 0 || moU > 0) ? '<span style="color:var(--alerta)">Preencha horas, unidades e custo da hora para calcular.</span>' : 'Sem cálculo de mão de obra: vale o valor digitado em "Mão de obra (R$)".');
   const subtotal = mpQuebra + emb + pal + v('mo') + v('desp');
   const pct = v('op');
   const custoOp = subtotal * pct / 100;
@@ -1053,10 +1078,24 @@ function valoresFormacao(id){
       custo_emb_caixa: v('ec'), custo_emb_bandeja: v('eb'), custo_emb_saquinho: v('es'), custo_emb_rotulo: v('er'),
       custo_embalagens: emb,
       pal_unidades: v('pu'), pal_custo_palete: v('pp'), pal_custo_stretch: v('ps'),
+      mo_horas: v('mh'), mo_unidades: v('mu'), mo_custo_hora: v('mc'),
       custo_mao_obra: v('mo'), custo_despesas_diversas: v('desp'), custo_operacional_pct: v('op')
     },
     total
   };
+}
+
+// Grava o produto. Se as colunas novas de mão de obra ainda não existem no banco (SQL maomobra.sql não rodado),
+// grava o resto normalmente e avisa, para não travar o salvamento.
+const MO_COLS = ['mo_horas','mo_unidades','mo_custo_hora'];
+async function atualizarProduto(id, dados){
+  let r = await supabaseClient.from('produtos').update(dados).eq('id', id);
+  if(r.error && MO_COLS.some(c => String(r.error.message||'').includes(c))){
+    const sem = {...dados}; MO_COLS.forEach(c => delete sem[c]);
+    r = await supabaseClient.from('produtos').update(sem).eq('id', id);
+    if(!r.error) r.semMo = true;
+  }
+  return r;
 }
 
 async function salvarFormacaoProduto(id, enviar){
@@ -1070,17 +1109,19 @@ async function salvarFormacaoProduto(id, enviar){
   }
   msg.textContent = 'Salvando...'; msg.style.color = 'var(--muda)'; msg.style.opacity = '1';
   const dados = enviar ? {...campos, custo_unitario: total} : campos;
-  const {error} = await supabaseClient.from('produtos').update(dados).eq('id', id);
+  const rGrava = await atualizarProduto(id, dados);
+  const error = rGrava.error;
   if(error){
     msg.textContent = '⚠️ Erro: ' + error.message + ' (rode o SQL paletizacao.sql no Supabase)';
     msg.style.color = 'var(--alerta)';
     return;
   }
-  Object.assign(p, dados);   // atualiza só este produto, sem apagar o que você digitou nos outros
+  const guardar = {...dados}; if(rGrava.semMo) MO_COLS.forEach(c => delete guardar[c]);
+  Object.assign(p, guardar);   // atualiza só este produto, sem apagar o que você digitou nos outros
   calcFormacao(id);
   if(enviar) renderCustos();
-  msg.textContent = enviar ? '✓ Salvo e enviado para Custos (' + fmt(total) + ')' : '✓ Salvo';
-  msg.style.color = 'var(--verde)';
+  msg.textContent = (enviar ? '✓ Salvo e enviado para Custos (' + fmt(total) + ')' : '✓ Salvo') + (rGrava.semMo ? ' — horas/unidades/custo da hora não ficaram guardados: rode o SQL maomobra.sql no Supabase' : '');
+  msg.style.color = rGrava.semMo ? 'var(--alerta)' : 'var(--verde)';
   setTimeout(() => { const m = document.getElementById('fm_msg_'+id); if(m) m.style.opacity = '0'; }, 3500);
 }
 
@@ -1090,20 +1131,22 @@ async function salvarFormacao(){
   try {
     const resultados = await Promise.all(produtos.map(p => {
       const v = k => parseFloat(document.getElementById('fm_'+k+'_'+p.id).value) || 0;
-      return supabaseClient.from('produtos').update({
+      return atualizarProduto(p.id, {
         custo_materia_prima: v('mp'), custo_quebra_pct: v('qb'),
         custo_emb_caixa: v('ec'), custo_emb_bandeja: v('eb'), custo_emb_saquinho: v('es'), custo_emb_rotulo: v('er'),
         custo_embalagens: v('ec') + v('eb') + v('es') + v('er'),
         pal_unidades: v('pu'), pal_custo_palete: v('pp'), pal_custo_stretch: v('ps'),
+        mo_horas: v('mh'), mo_unidades: v('mu'), mo_custo_hora: v('mc'),
         custo_mao_obra: v('mo'),
         custo_despesas_diversas: v('desp'), custo_operacional_pct: v('op')
-      }).eq('id', p.id);
+      });
     }));
     const erro = resultados.find(r => r.error);
     if(erro) throw new Error(erro.error.message);
+    const semMo = resultados.some(r => r.semMo);
     await carregarTudo();
     const m = document.getElementById('msgFormacao');
-    if(m){ m.textContent = '✓ Composição salva!'; m.style.color = 'var(--verde)'; m.style.opacity = '1';
+    if(m){ m.textContent = semMo ? '✓ Composição salva, mas horas/unidades/custo da hora não ficaram guardados: rode o SQL maomobra.sql no Supabase' : '✓ Composição salva!'; m.style.color = semMo ? 'var(--alerta)' : 'var(--verde)'; m.style.opacity = '1';
       setTimeout(() => { const x = document.getElementById('msgFormacao'); if(x) x.style.opacity = '0'; }, 2500); }
   } catch(err){
     const m = document.getElementById('msgFormacao');
