@@ -530,6 +530,7 @@
   <button class="tab-btn active" data-tab="clientes">Clientes</button>
   <button class="tab-btn" data-tab="fornec">Fornecedores</button>
   <button class="tab-btn" data-tab="cmedio">Custo Médio</button>
+  <button class="tab-btn" data-tab="maoobra">Mão de obra</button>
   <button class="tab-btn" data-tab="formacao">Formação de Custo</button>
   <button class="tab-btn" data-tab="custos">Custos</button>
   <button class="tab-btn" data-tab="venda">Simulação de Pedido</button>
@@ -608,6 +609,32 @@
     <div class="card">
       <h2>Fornecedores cadastrados</h2>
       <div id="fnLista"><div class="empty">Carregando...</div></div>
+    </div>
+  </section>
+
+  <!-- TAB MÃO DE OBRA -->
+  <section id="tab-maoobra" style="display:none">
+    <div class="card">
+      <h2 id="mbTitulo">Novo cargo</h2>
+      <div style="font-size:.8rem; color:var(--muda); margin-bottom:12px;">Calcula o <strong>custo da hora</strong> de cada cargo: salário × (1 + encargos) ÷ divisor ÷ rendimento. No card Mão de obra de cada produto você escolhe o cargo e o custo da hora é preenchido. Cadastre o <strong>cargo</strong> com o salário médio, não o nome de cada funcionário.</div>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px;">
+        <div><label>Cargo *</label><input type="text" id="mbNome" placeholder="Ex.: Auxiliar de Produção" oninput="mbPrevia()"></div>
+        <div><label>Salário (R$) *</label><input type="number" step="0.01" min="0" id="mbSal" oninput="mbPrevia()"></div>
+        <div><label>Encargos (%)</label><input type="number" step="0.1" min="0" id="mbEnc" value="0" oninput="mbPrevia()"></div>
+        <div><label>Divisor de horas/mês</label><input type="number" step="1" min="1" id="mbDiv" value="210" oninput="mbPrevia()"></div>
+        <div><label>Rendimento (%)</label><input type="number" step="1" min="1" max="100" id="mbRend" value="100" oninput="mbPrevia()"></div>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:.85rem; cursor:pointer;"><input type="checkbox" id="mbPadrao" style="width:auto;"> Usar este cargo como <strong>padrão</strong>: o custo da hora dele é preenchido automaticamente no card Mão de obra dos produtos que ainda estão com custo da hora zerado.</label>
+      <div id="mbPrev" style="margin-top:12px; font-size:.85rem; color:var(--muda);"></div>
+      <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; align-items:center;">
+        <button class="btn" onclick="mbSalvar()">Salvar cargo</button>
+        <button class="btn secundario" id="mbCancelar" style="display:none" onclick="mbLimparForm()">Cancelar edição</button>
+        <span id="mbMsg" style="font-size:.8rem;"></span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Cargos cadastrados</h2>
+      <div id="mbLista"><div class="empty">Carregando...</div></div>
     </div>
   </section>
 
@@ -719,6 +746,7 @@ function init(){
   document.getElementById('status').textContent = 'conectado';
   carregarTudo();
   carregarFornecedores();
+  carregarCargos();
 }
 
 async function carregarTudo(){
@@ -1008,7 +1036,8 @@ function renderFormacao(){
         <div class="grid">
           <div><label>Horas para embalar</label><input type="number" step="0.01" min="0" value="${p.mo_horas||0}" id="fm_mh_${p.id}" oninput="calcFormacao('${p.id}')"></div>
           <div><label>Unidades embaladas nessas horas</label><input type="number" step="1" min="0" value="${p.mo_unidades||0}" id="fm_mu_${p.id}" oninput="calcFormacao('${p.id}')"></div>
-          <div><label>Custo da hora (R$)</label><input type="number" step="0.01" min="0" value="${p.mo_custo_hora||0}" id="fm_mc_${p.id}" oninput="calcFormacao('${p.id}')"></div>
+          <div><label>Custo da hora (R$)</label><input type="number" step="0.01" min="0" value="${p.mo_custo_hora || mbPadraoCH() || 0}" id="fm_mc_${p.id}" oninput="calcFormacao('${p.id}')"></div>
+          <div><label>Preencher pelo cargo</label><select class="mb-sel" data-pid="${p.id}" id="fm_mcargo_${p.id}" onchange="mbUsarCargo('${p.id}', this.value)">${mbOpcoes()}</select></div>
         </div>
         <div id="fm_modet_${p.id}" style="font-size:.75rem; color:var(--muda); margin-top:6px;"></div>
       </div>
@@ -2284,6 +2313,121 @@ async function fnExcluir(id){
   await carregarFornecedores(); fnMsg('✓ Fornecedor excluído', true);
 }
 
+// ================= MÃO DE OBRA (custo da hora por cargo) =================
+let cargos = [], mbEditId = null;
+function mbMsg(t, ok){ const m = document.getElementById('mbMsg'); m.textContent = t; m.style.color = ok ? 'var(--verde)' : 'var(--alerta)'; clearTimeout(mbMsg._t); mbMsg._t = setTimeout(() => m.textContent = '', 4000); }
+// custo da hora = salário × (1 + encargos%) ÷ divisor ÷ rendimento%
+function mbCustoHora(c){
+  const sal = Number(c.salario)||0, enc = Number(c.encargos_pct)||0, div = Number(c.divisor)||0, rend = Number(c.rendimento_pct)||0;
+  return (div > 0 && rend > 0) ? sal * (1 + enc/100) / div / (rend/100) : 0;
+}
+function mbOpcoes(){
+  return '<option value="">— escolher cargo —</option>' + cargos.filter(c => c.ativo !== false).map(c => `<option value="${c.id}">${fnEsc(c.nome)} · ${fmt(mbCustoHora(c))}/h</option>`).join('');
+}
+function mbPadraoCH(){
+  const c = cargos.find(x => x.padrao === true && x.ativo !== false);
+  return c ? Math.round(mbCustoHora(c) * 10000) / 10000 : 0;
+}
+function mbAtualizarSelects(){
+  document.querySelectorAll('select.mb-sel').forEach(s => { const v = s.value; s.innerHTML = mbOpcoes(); s.value = v; });
+  // cargo padrão: preenche o custo da hora dos produtos que ainda estão zerados
+  const ch = mbPadraoCH();
+  if(ch > 0) document.querySelectorAll('select.mb-sel').forEach(s => {
+    const inp = document.getElementById('fm_mc_' + s.dataset.pid);
+    if(inp && !(parseFloat(inp.value) > 0)){ inp.value = ch; calcFormacao(s.dataset.pid); }
+  });
+}
+function mbUsarCargo(pid, cid){
+  const c = cargos.find(x => x.id === cid); if(!c) return;
+  const ch = Math.round(mbCustoHora(c) * 10000) / 10000;
+  document.getElementById('fm_mc_'+pid).value = ch;
+  calcFormacao(pid);
+}
+async function carregarCargos(){
+  const {data, error} = await supabaseClient.from('mao_obra_cargos').select('*').order('nome');
+  if(error){
+    cargos = [];
+    document.getElementById('mbLista').innerHTML = '<div class="empty">Erro ao carregar: ' + fnEsc(error.message) + '<br>Rode o SQL mao_obra_cargos.sql no Supabase.</div>';
+  } else { cargos = data || []; mbRender(); }
+  mbAtualizarSelects();
+}
+function mbPrevia(){
+  const g = i => parseFloat(document.getElementById(i).value) || 0;
+  const c = {salario:g('mbSal'), encargos_pct:g('mbEnc'), divisor:g('mbDiv'), rendimento_pct:g('mbRend')};
+  const ch = mbCustoHora(c), el = document.getElementById('mbPrev');
+  if(!(c.salario > 0)){ el.innerHTML = ''; return; }
+  el.innerHTML = `${fmt(c.salario)} × ${(1 + c.encargos_pct/100).toLocaleString('pt-BR',{maximumFractionDigits:3})} ÷ ${c.divisor} ÷ ${(c.rendimento_pct/100).toLocaleString('pt-BR',{maximumFractionDigits:2})} = <strong style="color:var(--texto)">${fmt(ch)} por hora</strong> · HE 50%: ${fmt(ch*1.5)} · HE 100%: ${fmt(ch*2)}` +
+    (c.encargos_pct <= 0 ? '<br><span style="color:var(--alerta)">Encargos em 0%: o custo da hora é só o salário e fica subestimado. Confirme o percentual com o contador.</span>' : '');
+}
+function mbRender(){
+  const el = document.getElementById('mbLista');
+  if(!cargos.length){ el.innerHTML = '<div class="empty">Nenhum cargo cadastrado. Preencha o formulário acima.</div>'; return; }
+  el.innerHTML = '<div class="tbl"><table><thead><tr><th>Cargo</th><th>Salário</th><th>Encargos</th><th>Divisor</th><th>Rend.</th><th>Custo/hora</th><th>Padrão</th><th></th></tr></thead><tbody>' + cargos.map(c => {
+    const off = c.ativo === false;
+    return `<tr style="${off ? 'opacity:.55' : ''}">
+      <td style="font-weight:600">${fnEsc(c.nome)}${off ? ' <span style="font-size:.7rem; color:var(--muda); font-weight:400;">(inativo)</span>' : ''}</td>
+      <td>${fmt(c.salario)}</td><td>${Number(c.encargos_pct||0).toLocaleString('pt-BR')}%</td><td>${c.divisor}</td><td>${Number(c.rendimento_pct||0).toLocaleString('pt-BR')}%</td>
+      <td style="font-weight:700">${fmt(mbCustoHora(c))}</td>
+      <td>${c.padrao === true ? '★ padrão' : '—'}</td>
+      <td style="white-space:nowrap; text-align:right;">
+        <button class="btn secundario" style="padding:5px 10px" onclick="mbEditar('${c.id}')">Editar</button>
+        <button class="btn secundario" style="padding:5px 10px" onclick="mbAtivo('${c.id}', ${off})">${off ? 'Reativar' : 'Desativar'}</button>
+        <button class="btn perigo" style="padding:5px 10px" onclick="mbExcluir('${c.id}')">Excluir</button>
+      </td></tr>`;
+  }).join('') + '</tbody></table></div>';
+}
+function mbLimparForm(){
+  mbEditId = null;
+  document.getElementById('mbNome').value = ''; document.getElementById('mbSal').value = '';
+  document.getElementById('mbEnc').value = '0'; document.getElementById('mbDiv').value = '210'; document.getElementById('mbRend').value = '100';
+  document.getElementById('mbPadrao').checked = false;
+  document.getElementById('mbTitulo').textContent = 'Novo cargo';
+  document.getElementById('mbCancelar').style.display = 'none'; mbPrevia();
+}
+function mbEditar(id){
+  const c = cargos.find(x => x.id === id); if(!c) return;
+  mbEditId = id;
+  document.getElementById('mbNome').value = c.nome || ''; document.getElementById('mbSal').value = c.salario || '';
+  document.getElementById('mbEnc').value = c.encargos_pct || 0; document.getElementById('mbDiv').value = c.divisor || 210; document.getElementById('mbRend').value = c.rendimento_pct || 100;
+  document.getElementById('mbPadrao').checked = c.padrao === true;
+  document.getElementById('mbTitulo').textContent = 'Editar cargo';
+  document.getElementById('mbCancelar').style.display = ''; mbPrevia();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+async function mbSalvar(){
+  const g = i => parseFloat(document.getElementById(i).value) || 0;
+  const nome = document.getElementById('mbNome').value.trim();
+  if(!nome){ alert('Informe o cargo.'); return; }
+  if(!(g('mbSal') > 0)){ alert('Informe o salário.'); return; }
+  if(!(g('mbDiv') > 0)){ alert('O divisor de horas deve ser maior que zero (ex.: 210).'); return; }
+  if(!(g('mbRend') > 0 && g('mbRend') <= 100)){ alert('O rendimento deve ficar entre 1 e 100%.'); return; }
+  const igual = cargos.find(c => c.id !== mbEditId && c.nome.trim().toLowerCase() === nome.toLowerCase());
+  if(igual){ alert('Já existe o cargo "' + igual.nome + '".'); return; }
+  const padrao = document.getElementById('mbPadrao').checked;
+  const reg = { nome, salario: g('mbSal'), encargos_pct: g('mbEnc'), divisor: g('mbDiv'), rendimento_pct: g('mbRend'), padrao };
+  if(padrao){  // só um cargo padrão por vez
+    const r = await supabaseClient.from('mao_obra_cargos').update({padrao:false}).eq('padrao', true);
+    if(r.error){ mbMsg('Erro: ' + r.error.message + ' (rode o SQL mao_obra_cargos.sql no Supabase)', false); return; }
+  }
+  const {error} = mbEditId ? await supabaseClient.from('mao_obra_cargos').update(reg).eq('id', mbEditId)
+                           : await supabaseClient.from('mao_obra_cargos').insert(reg);
+  if(error){ mbMsg('Erro: ' + error.message + ' (rode o SQL mao_obra_cargos.sql no Supabase)', false); return; }
+  mbLimparForm(); await carregarCargos(); mbMsg('✓ Cargo salvo. Na aba Formação de Custo, produtos com custo da hora zerado recebem o cargo padrão; os demais mudam só se você escolher o cargo e salvar.', true);
+}
+async function mbAtivo(id, ativar){
+  const {error} = await supabaseClient.from('mao_obra_cargos').update({ativo: ativar}).eq('id', id);
+  if(error){ mbMsg('Erro: ' + error.message, false); return; }
+  await carregarCargos();
+}
+async function mbExcluir(id){
+  const c = cargos.find(x => x.id === id); if(!c) return;
+  if(!confirm('Excluir o cargo "' + c.nome + '"?\nOs produtos já salvos continuam com o custo da hora que foi gravado neles.')) return;
+  const {error} = await supabaseClient.from('mao_obra_cargos').delete().eq('id', id);
+  if(error){ mbMsg('Erro: ' + error.message, false); return; }
+  if(mbEditId === id) mbLimparForm();
+  await carregarCargos(); mbMsg('✓ Cargo excluído', true);
+}
+
 // ================= CUSTO MÉDIO =================
 const CM_KEY = 'ap_custo_medio_v1';
 let cm = { nome:'', unidade:'caixa', linhas:[{ref:'',vol:'',preco:''},{ref:'',vol:'',preco:''}] };
@@ -2420,6 +2564,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.querySelectorAll('main > section').forEach(s => s.style.display = 'none');
     document.getElementById('tab-' + btn.dataset.tab).style.display = 'block';
     if(btn.dataset.tab === 'fornec') carregarFornecedores();
+    if(btn.dataset.tab === 'maoobra') carregarCargos();
     if(btn.dataset.tab === 'cmedio'){ cmRenderProdutos(); cmCarregarSalvos(); }
     if(btn.dataset.tab === 'venda') renderVendaResultado();
     if(btn.dataset.tab === 'salvas') abrirSalvas();
