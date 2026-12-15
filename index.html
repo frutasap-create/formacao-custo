@@ -621,11 +621,13 @@
         <div><label>Cargo *</label><input type="text" id="mbNome" placeholder="Ex.: Auxiliar de Produção" oninput="mbPrevia()"></div>
         <div><label>Salário (R$) *</label><input type="number" step="0.01" min="0" id="mbSal" oninput="mbPrevia()"></div>
         <div><label>Encargos (%)</label><input type="number" step="0.1" min="0" id="mbEnc" value="0" oninput="mbPrevia()"></div>
+        <div><label>Custo mensal p/ a empresa (R$)</label><input type="number" step="0.01" min="0" id="mbCm" placeholder="opcional" oninput="mbPrevia()"></div>
         <div><label>Divisor de horas/mês</label><input type="number" step="1" min="1" id="mbDiv" value="210" oninput="mbPrevia()"></div>
         <div><label>Rendimento (%)</label><input type="number" step="1" min="1" max="100" id="mbRend" value="100" oninput="mbPrevia()"></div>
       </div>
       <div style="margin-top:12px; padding:10px 12px; border:1px dashed var(--borda); border-radius:10px;">
         <div style="font-size:.8rem; font-weight:700; margin-bottom:4px;">Versão com horas extras (opcional)</div>
+        <div style="margin-bottom:10px;"><label>Custo mensal COM horas extras (R$) — da contabilidade</label><input type="number" step="0.01" min="0" id="mbCmHe" placeholder="opcional: se preencher, vale no lugar dos % abaixo" oninput="mbPrevia()"></div>
         <div style="font-size:.75rem; color:var(--muda); margin-bottom:8px;">Informe que parte das horas trabalhadas desse cargo costuma ser hora extra. Com zero nos dois campos, existe só a versão <strong>sem HE</strong>. Com algum valor, o cargo passa a ter também a versão <strong>com HE</strong>, e você escolhe qual usar em cada produto.</div>
         <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px;">
           <div><label>% das horas em HE 50%</label><input type="number" step="1" min="0" max="100" id="mbHe50" value="0" oninput="mbPrevia()"></div>
@@ -633,6 +635,7 @@
         </div>
       </div>
       <label style="display:flex; align-items:center; gap:8px; margin-top:12px; font-size:.85rem; cursor:pointer;"><input type="checkbox" id="mbPadrao" style="width:auto;"> Usar este cargo como <strong>padrão</strong> (versão sem HE): o custo da hora dele é preenchido automaticamente no card Mão de obra dos produtos que ainda estão com custo da hora zerado.</label>
+      <div style="font-size:.75rem; color:var(--muda); margin-top:8px;">Se você já tem a estimativa do <strong>custo mensal total do cargo para a empresa</strong> (salário + encargos + benefícios), preencha "Custo mensal p/ a empresa". Ela passa a valer no lugar de salário × encargos. Nesse caso o salário serve só de referência.</div>
       <div id="mbPrev" style="margin-top:12px; font-size:.85rem; color:var(--muda);"></div>
       <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; align-items:center;">
         <button class="btn" onclick="mbSalvar()">Salvar cargo</button>
@@ -2329,12 +2332,15 @@ function mbMsg(t, ok){ const m = document.getElementById('mbMsg'); m.textContent
 // custo/h com HE = custo/h normal × (1 + %HE50 × 0,5 + %HE100 × 1,0)
 function mbCustoHora(c, comHE){
   const sal = Number(c.salario)||0, enc = Number(c.encargos_pct)||0, div = Number(c.divisor)||0, rend = Number(c.rendimento_pct)||0;
-  const base = (div > 0 && rend > 0) ? sal * (1 + enc/100) / div / (rend/100) : 0;
+  const cm = Number(c.custo_mensal)||0;   // custo mensal total p/ a empresa (já com encargos): se preenchido, vale no lugar de salário × encargos
+  const base = (div > 0 && rend > 0) ? (cm > 0 ? cm : sal * (1 + enc/100)) / div / (rend/100) : 0;
   if(!comHE) return base;
+  const cmh = Number(c.custo_mensal_he)||0;   // custo mensal real COM horas extras (da contabilidade): se preenchido, vale no lugar da estimativa por %
+  if(cmh > 0) return (div > 0 && rend > 0) ? cmh / div / (rend/100) : 0;
   const h50 = Math.min(100, Number(c.he50_pct)||0), h100 = Math.min(100, Number(c.he100_pct)||0);
   return base * (1 + h50/100 * 0.5 + h100/100);
 }
-function mbTemHE(c){ return (Number(c.he50_pct)||0) > 0 || (Number(c.he100_pct)||0) > 0; }
+function mbTemHE(c){ return (Number(c.custo_mensal_he)||0) > 0 || (Number(c.he50_pct)||0) > 0 || (Number(c.he100_pct)||0) > 0; }
 function mbOpcoes(){
   return '<option value="">— escolher cargo —</option>' + cargos.filter(c => c.ativo !== false).map(c =>
     `<option value="${c.id}|n">${fnEsc(c.nome)} · sem HE · ${fmt(mbCustoHora(c))}/h</option>` +
@@ -2370,21 +2376,24 @@ async function carregarCargos(){
 }
 function mbPrevia(){
   const g = i => parseFloat(document.getElementById(i).value) || 0;
-  const c = {salario:g('mbSal'), encargos_pct:g('mbEnc'), divisor:g('mbDiv'), rendimento_pct:g('mbRend'), he50_pct:g('mbHe50'), he100_pct:g('mbHe100')};
+  const c = {salario:g('mbSal'), custo_mensal:g('mbCm'), custo_mensal_he:g('mbCmHe'), encargos_pct:g('mbEnc'), divisor:g('mbDiv'), rendimento_pct:g('mbRend'), he50_pct:g('mbHe50'), he100_pct:g('mbHe100')};
   const ch = mbCustoHora(c), el = document.getElementById('mbPrev');
-  if(!(c.salario > 0)){ el.innerHTML = ''; return; }
-  el.innerHTML = `${fmt(c.salario)} × ${(1 + c.encargos_pct/100).toLocaleString('pt-BR',{maximumFractionDigits:3})} ÷ ${c.divisor} ÷ ${(c.rendimento_pct/100).toLocaleString('pt-BR',{maximumFractionDigits:2})} = <strong style="color:var(--texto)">${fmt(ch)} por hora</strong> · HE 50%: ${fmt(ch*1.5)} · HE 100%: ${fmt(ch*2)}` +
-    (mbTemHE(c) ? `<br>Com HE (${c.he50_pct}% das horas em HE 50% e ${c.he100_pct}% em HE 100%): <strong style="color:var(--texto)">${fmt(mbCustoHora(c, true))} por hora</strong> (${fmt(ch)} × ${(1 + c.he50_pct/100*0.5 + c.he100_pct/100).toLocaleString('pt-BR',{maximumFractionDigits:3})})` : '') +
-    (c.encargos_pct <= 0 ? '<br><span style="color:var(--alerta)">Encargos em 0%: o custo da hora é só o salário e fica subestimado. Confirme o percentual com o contador.</span>' : '');
+  if(!(c.salario > 0 || c.custo_mensal > 0)){ el.innerHTML = ''; return; }
+  const baseTxt = c.custo_mensal > 0 ? `${fmt(c.custo_mensal)} (custo mensal da empresa)` : `${fmt(c.salario)} × ${(1 + c.encargos_pct/100).toLocaleString('pt-BR',{maximumFractionDigits:3})}`;
+  el.innerHTML = `${baseTxt} ÷ ${c.divisor} ÷ ${(c.rendimento_pct/100).toLocaleString('pt-BR',{maximumFractionDigits:2})} = <strong style="color:var(--texto)">${fmt(ch)} por hora</strong> · HE 50%: ${fmt(ch*1.5)} · HE 100%: ${fmt(ch*2)}` +
+    (mbTemHE(c) ? (c.custo_mensal_he > 0
+      ? `<br>Com HE (custo mensal real ${fmt(c.custo_mensal_he)}): <strong style="color:var(--texto)">${fmt(mbCustoHora(c, true))} por hora</strong>`
+      : `<br>Com HE (${c.he50_pct}% das horas em HE 50% e ${c.he100_pct}% em HE 100%): <strong style="color:var(--texto)">${fmt(mbCustoHora(c, true))} por hora</strong> (${fmt(ch)} × ${(1 + c.he50_pct/100*0.5 + c.he100_pct/100).toLocaleString('pt-BR',{maximumFractionDigits:3})})`) : '') +
+    (c.custo_mensal <= 0 && c.encargos_pct <= 0 ? '<br><span style="color:var(--alerta)">Encargos em 0%: o custo da hora é só o salário e fica subestimado. Confirme o percentual com o contador.</span>' : '');
 }
 function mbRender(){
   const el = document.getElementById('mbLista');
   if(!cargos.length){ el.innerHTML = '<div class="empty">Nenhum cargo cadastrado. Preencha o formulário acima.</div>'; return; }
-  el.innerHTML = '<div class="tbl"><table><thead><tr><th>Cargo</th><th>Salário</th><th>Encargos</th><th>Divisor</th><th>Rend.</th><th>Sem HE</th><th>Com HE</th><th>Padrão</th><th></th></tr></thead><tbody>' + cargos.map(c => {
+  el.innerHTML = '<div class="tbl"><table><thead><tr><th>Cargo</th><th>Salário</th><th>Encargos / custo mensal</th><th>Divisor</th><th>Rend.</th><th>Sem HE</th><th>Com HE</th><th>Padrão</th><th></th></tr></thead><tbody>' + cargos.map(c => {
     const off = c.ativo === false;
     return `<tr style="${off ? 'opacity:.55' : ''}">
       <td style="font-weight:600">${fnEsc(c.nome)}${off ? ' <span style="font-size:.7rem; color:var(--muda); font-weight:400;">(inativo)</span>' : ''}</td>
-      <td>${fmt(c.salario)}</td><td>${Number(c.encargos_pct||0).toLocaleString('pt-BR')}%</td><td>${c.divisor}</td><td>${Number(c.rendimento_pct||0).toLocaleString('pt-BR')}%</td>
+      <td>${fmt(c.salario)}</td><td>${Number(c.custo_mensal) > 0 ? fmt(c.custo_mensal) + ' /mês' : Number(c.encargos_pct||0).toLocaleString('pt-BR') + '%'}</td><td>${c.divisor}</td><td>${Number(c.rendimento_pct||0).toLocaleString('pt-BR')}%</td>
       <td style="font-weight:700">${fmt(mbCustoHora(c))}</td>
       <td style="font-weight:700">${mbTemHE(c) ? fmt(mbCustoHora(c, true)) : '—'}</td>
       <td>${c.padrao === true ? '★ padrão' : '—'}</td>
@@ -2400,7 +2409,7 @@ function mbLimparForm(){
   document.getElementById('mbNome').value = ''; document.getElementById('mbSal').value = '';
   document.getElementById('mbEnc').value = '0'; document.getElementById('mbDiv').value = '210'; document.getElementById('mbRend').value = '100';
   document.getElementById('mbPadrao').checked = false;
-  document.getElementById('mbHe50').value = '0'; document.getElementById('mbHe100').value = '0';
+  document.getElementById('mbHe50').value = '0'; document.getElementById('mbHe100').value = '0'; document.getElementById('mbCm').value = ''; document.getElementById('mbCmHe').value = '';
   document.getElementById('mbTitulo').textContent = 'Novo cargo';
   document.getElementById('mbCancelar').style.display = 'none'; mbPrevia();
 }
@@ -2410,7 +2419,7 @@ function mbEditar(id){
   document.getElementById('mbNome').value = c.nome || ''; document.getElementById('mbSal').value = c.salario || '';
   document.getElementById('mbEnc').value = c.encargos_pct || 0; document.getElementById('mbDiv').value = c.divisor || 210; document.getElementById('mbRend').value = c.rendimento_pct || 100;
   document.getElementById('mbPadrao').checked = c.padrao === true;
-  document.getElementById('mbHe50').value = c.he50_pct || 0; document.getElementById('mbHe100').value = c.he100_pct || 0;
+  document.getElementById('mbHe50').value = c.he50_pct || 0; document.getElementById('mbHe100').value = c.he100_pct || 0; document.getElementById('mbCm').value = c.custo_mensal || ''; document.getElementById('mbCmHe').value = c.custo_mensal_he || '';
   document.getElementById('mbTitulo').textContent = 'Editar cargo';
   document.getElementById('mbCancelar').style.display = ''; mbPrevia();
   window.scrollTo({top:0, behavior:'smooth'});
@@ -2419,14 +2428,14 @@ async function mbSalvar(){
   const g = i => parseFloat(document.getElementById(i).value) || 0;
   const nome = document.getElementById('mbNome').value.trim();
   if(!nome){ alert('Informe o cargo.'); return; }
-  if(!(g('mbSal') > 0)){ alert('Informe o salário.'); return; }
+  if(!(g('mbSal') > 0 || g('mbCm') > 0)){ alert('Informe o salário ou o custo mensal para a empresa.'); return; }
   if(!(g('mbDiv') > 0)){ alert('O divisor de horas deve ser maior que zero (ex.: 210).'); return; }
   if(!(g('mbRend') > 0 && g('mbRend') <= 100)){ alert('O rendimento deve ficar entre 1 e 100%.'); return; }
   const igual = cargos.find(c => c.id !== mbEditId && c.nome.trim().toLowerCase() === nome.toLowerCase());
   if(igual){ alert('Já existe o cargo "' + igual.nome + '".'); return; }
   if(g('mbHe50') < 0 || g('mbHe100') < 0 || g('mbHe50') > 100 || g('mbHe100') > 100 || g('mbHe50') + g('mbHe100') > 100){ alert('As horas extras devem ficar entre 0 e 100%, e HE 50% + HE 100% não pode passar de 100%.'); return; }
   const padrao = document.getElementById('mbPadrao').checked;
-  const reg = { nome, salario: g('mbSal'), encargos_pct: g('mbEnc'), divisor: g('mbDiv'), rendimento_pct: g('mbRend'), he50_pct: g('mbHe50'), he100_pct: g('mbHe100'), padrao };
+  const reg = { nome, salario: g('mbSal'), custo_mensal: g('mbCm'), custo_mensal_he: g('mbCmHe'), encargos_pct: g('mbEnc'), divisor: g('mbDiv'), rendimento_pct: g('mbRend'), he50_pct: g('mbHe50'), he100_pct: g('mbHe100'), padrao };
   if(padrao){  // só um cargo padrão por vez
     const r = await supabaseClient.from('mao_obra_cargos').update({padrao:false}).eq('padrao', true);
     if(r.error){ mbMsg('Erro: ' + r.error.message + ' (rode o SQL mao_obra_cargos.sql no Supabase)', false); return; }
