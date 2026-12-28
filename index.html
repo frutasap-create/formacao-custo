@@ -1629,6 +1629,9 @@ function renderVendaResultado(){
     </div>
   `;
 
+  // produtos na mesma ordem dos itens da foto (usado na comparação com o concorrente; não vai para o banco)
+  window._simProdIds = itensCalc.filter(i => i.qtd > 0).map(i => i.prodId);
+
   // foto da venda (para o botão Salvar venda)
   window._snapshotVenda = {
     cliente_id: cliente.id,
@@ -1984,6 +1987,8 @@ function analisarVenda(){
     <div class="breakdown-row total"><span>Lucro total</span><span>${fmt(lucro)}</span></div>
   </div>`;
 
+  html += htmlConcorrente(s);
+
   html += `<div style="margin:14px 0 6px; font-weight:600; font-size:.85rem;">Faixa de preço desta simulação (faturamento bruto)</div>
     <div class="resultado-box">
       ${linhaFaixa('Equilíbrio (lucro zero)', fatorMargem(true, 0))}
@@ -2030,8 +2035,96 @@ function analisarVenda(){
   html += '<div style="margin-top:10px; font-size:.75rem; color:var(--muda);">O custo financeiro segue a fórmula atual do app (taxa sobre o faturamento bruto).</div>';
 
   out.innerHTML = html;
+  analiseConcorrente();
   analiseRanking();
   analiseCenario();
+}
+
+// ---- Comparar com o concorrente ----
+// Preço informado por cliente + produto, guardado só neste aparelho (localStorage), com a data em que foi digitado.
+let _precoConc = {};
+try { _precoConc = JSON.parse(localStorage.getItem('precoConcorrente') || '{}') || {}; } catch(e){ _precoConc = {}; }
+function definirPrecoConc(idx, valor){
+  const s = window._snapshotVenda, pid = (window._simProdIds || [])[idx];
+  if(!s || !pid) return;
+  const chave = s.cliente_id + ':' + pid;
+  const n = parseFloat(String(valor).replace(',', '.'));
+  if(isNaN(n) || n <= 0) delete _precoConc[chave];
+  else _precoConc[chave] = { v: n, d: new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10) };
+  try { localStorage.setItem('precoConcorrente', JSON.stringify(_precoConc)); } catch(e){}
+  analiseConcorrente();
+}
+
+function htmlConcorrente(s){
+  return `<div style="margin:16px 0 6px; font-weight:600; font-size:.85rem;">Comparar com o concorrente</div>
+    <div style="font-size:.78rem; color:var(--muda); margin-bottom:8px;">Digite o preço que o concorrente cobra deste cliente, na mesma unidade do seu produto.</div>
+    <div class="tbl"><table style="min-width:960px;"><thead><tr><th>Produto</th><th>Preço do concorrente (R$)</th><th>Meu preço</th><th>Meu preço × concorrente</th><th>Meu custo</th><th>Concorrente × meu custo</th><th>Margem líq. hoje</th><th>Margem líq. se igualar</th><th>Situação</th></tr></thead><tbody>
+    ${s.itens.map((it, i) => {
+      const salvo = _precoConc[s.cliente_id + ':' + (window._simProdIds || [])[i]];
+      return `<tr><td>${_anEsc(it.nome)}</td>
+        <td><input type="number" step="0.01" min="0" inputmode="decimal" style="width:100px" aria-label="Preço do concorrente: ${_anEsc(it.nome)}" value="${salvo ? Number(salvo.v) : ''}" oninput="definirPrecoConc(${i}, this.value)"><div id="concData${i}" style="font-size:.68rem; color:var(--muda);"></div></td>
+        <td>${fmt(it.preco)}</td><td id="concDif${i}">—</td><td>${fmt(it.custo_unit)}</td><td id="concCusto${i}">—</td>
+        <td style="font-weight:600; color:${Number(it.margem_liquida) < Number(s.margem_minima) ? 'var(--alerta)' : 'var(--verde)'}">${_anPc(it.margem_liquida || 0)}</td>
+        <td id="concMarg${i}">—</td><td id="concSit${i}" style="min-width:170px;">—</td></tr>`;
+    }).join('')}
+    </tbody></table></div>
+    <div id="concResumo" style="margin-top:10px;"></div>`;
+}
+
+// Margem líquida de um item com preço unitário "preco", com o mesmo rateio da tabela principal
+// (ganho financeiro não entra; frete e comissão fixa divididos pelo faturamento do pedido, brutoPedido).
+function analiseConcorrente(){
+  const s = window._snapshotVenda, d = window._analiseDados, resumo = document.getElementById('concResumo');
+  if(!s || !d || !resumo) return;
+  const p = s.parametros || {};
+  const comPct = p.comissao_tipo === 'fixo' ? 0 : Number(p.comissao_valor || 0) / 100;
+  const finPct = Math.max(Number(p.taxa_mensal_pct || 0) / 30 / 100 * (Number(p.dias_recebe || 0) - Number(p.dias_paga || 0)), 0);
+  const sinalRS = n => (n > 0 ? '+ ' : n < 0 ? '− ' : '') + fmt(Math.abs(n));
+  const cor = ok => ok ? 'var(--verde)' : 'var(--alerta)';
+  const set = (id, txt, c) => { const e = document.getElementById(id); e.textContent = txt; e.style.color = c || ''; e.style.fontWeight = c ? 600 : ''; };
+  let informados = 0, maisBaratos = 0, deltaB = 0;
+
+  s.itens.forEach((it, i) => {
+    const salvo = _precoConc[s.cliente_id + ':' + (window._simProdIds || [])[i]];
+    const pc = salvo ? Number(salvo.v) : 0;
+    document.getElementById('concData' + i).textContent = salvo ? 'informado em ' + fmtData(salvo.d) : '';
+    if(!(pc > 0)){ ['concDif','concCusto','concMarg','concSit'].forEach(k => set(k + i, '—')); return; }
+    informados++;
+    const preco = Number(it.preco) || 0, custo = Number(it.custo_unit) || 0, qtd = Number(it.qtd) || 0;
+    const dif = Math.round((preco - pc) * 100) / 100, difC = pc - custo;
+    // só este item igualando o concorrente
+    const brutoPedido = d.B + (pc - preco) * qtd;
+    const o = comPct + finPct + (brutoPedido > 0 ? d.fixos / brutoPedido : 0);
+    const liq = pc * (1 - d.a);
+    const marg = liq > 0 ? (liq - custo - pc * o) / liq * 100 : 0;
+    const mcUnit = liq - Number(it.custo_variavel || 0) - pc * o;
+    set('concDif' + i, dif === 0 ? 'igual' : sinalRS(dif) + ' (' + _anSinal(dif / pc * 100) + ')', cor(dif <= 0));
+    set('concCusto' + i, sinalRS(difC) + (custo > 0 ? ' (' + _anSinal(difC / custo * 100) + ')' : ''), cor(difC >= 0));
+    set('concMarg' + i, _anPc(marg), cor(marg >= d.min));
+    let sit, c = '#f5b301';
+    if(!(preco > 0)){ sit = 'Item sem preço de venda'; }
+    else if(dif < 0){ sit = 'Você já está mais barato'; c = 'var(--verde)'; }
+    else if(dif === 0){ sit = 'Mesmo preço'; c = 'var(--verde)'; }
+    else if(marg >= d.min - 0.005){ sit = 'Dá para igualar e manter a margem mínima'; c = 'var(--verde)'; }
+    else if(marg >= 0){ sit = 'Igualar dá lucro, mas abaixo da mínima'; }
+    else if(mcUnit > 0){ sit = 'Igualar dá prejuízo: só cobre o custo variável'; c = 'var(--alerta)'; }
+    else { sit = 'Não iguale: não cobre nem o custo variável'; c = 'var(--alerta)'; }
+    set('concSit' + i, sit, c);
+    if(preco > 0 && dif > 0){ maisBaratos++; deltaB += (pc - preco) * qtd; }
+  });
+
+  if(!informados){ resumo.innerHTML = ''; return; }
+  const nota = `<div style="margin-top:6px; font-size:.75rem; color:var(--muda);">${informados < s.itens.length ? `Preço informado em ${informados} de ${s.itens.length} itens. ` : ''}Supõe a mesma quantidade e o mesmo acordo, frete e prazo do cliente. Se o concorrente não dá acordo ou cobra o frete à parte, o preço dele não é comparável direto com o seu. Os preços do concorrente ficam só neste aparelho e não vão para as tabelas do cliente.</div>`;
+  if(!maisBaratos){ resumo.innerHTML = `<div class="resultado-box ok"><div>Nos itens informados, o concorrente não está mais barato que você.</div>${nota}</div>`; return; }
+  const B2 = d.B + deltaB, lucro2 = d.lucro + deltaB * d.k0;
+  const mLiq = B2 > 0 ? lucro2 / (B2 * (1 - d.a)) * 100 : 0, mBr = B2 > 0 ? lucro2 / B2 * 100 : 0;
+  resumo.innerHTML = `<div class="resultado-box ${mBr >= d.min ? 'ok' : 'alerta'}">
+    <div style="font-weight:700; margin-bottom:8px;">Se você igualar ${maisBaratos === 1 ? 'o item em que ele está mais barato' : `os ${maisBaratos} itens em que ele está mais barato`}</div>
+    <div class="breakdown-row"><span>Lucro do pedido hoje</span><span>${fmt(d.lucro)}</span></div>
+    <div class="breakdown-row"><span>Lucro do pedido igualando</span><span style="font-weight:700; color:${cor(lucro2 >= 0)}">${lucro2 < 0 ? '− ' : ''}${fmt(Math.abs(lucro2))}</span></div>
+    <div class="breakdown-row"><span>Diferença no lucro</span><span>${sinalRS(lucro2 - d.lucro)}</span></div>
+    <div class="breakdown-row"><span>Margem do pedido (líq. / bruta), mínima ${_anPc(d.min)}</span><span>${_anPc(mLiq)} / ${_anPc(mBr)}</span></div>
+    ${nota}</div>`;
 }
 
 // Ranking dos itens: melhor margem e volume (padrão), maior volume, melhor margem ou menor margem.
